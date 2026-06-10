@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shopkeeper - Skay</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; }
+        .shopkeeper-container { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+        .sidebar { background: #2c3e50; color: white; padding: 2rem 0; box-shadow: 2px 0 5px rgba(0,0,0,0.1); }
+        .sidebar ul { list-style: none; }
+        .sidebar li { padding: 1rem 1.5rem; cursor: pointer; transition: all 0.3s; }
+        .sidebar li:hover { background: #34495e; padding-left: 2rem; }
+        .sidebar li.active { background: #e67e22; }
+        .main { padding: 2rem; }
+        .section { display: none; }
+        .section.active { display: block; }
+        h1 { color: #2c3e50; margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 5px; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 5px; cursor: pointer; font-size: 1rem; }
+        .btn-primary { background: #e67e22; color: white; }
+        .btn-primary:hover { background: #d35400; }
+        table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        table th { background: #2c3e50; color: white; padding: 1rem; text-align: left; }
+        table td { padding: 1rem; border-bottom: 1px solid #eee; }
+        table tr:hover { background: #f9f9f9; }
+        .btn-sm { padding: 0.5rem 1rem; font-size: 0.85rem; margin: 0 0.25rem; }
+        .btn-danger { background: #e74c3c; color: white; }
+        .btn-danger:hover { background: #c0392b; }
+    </style>
+</head>
+<body>
+    <div class="shopkeeper-container">
+        <div class="sidebar">
+            <ul>
+                <li onclick="showSection('dashboard')" class="active"><i class="fas fa-chart-line"></i> Dashboard</li>
+                <li onclick="showSection('products')"><i class="fas fa-box"></i> My Products</li>
+                <li onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</li>
+            </ul>
+        </div>
+
+        <div class="main">
+            <!-- Dashboard -->
+            <div id="dashboard" class="section active">
+                <h1>📊 Dashboard</h1>
+                <p>Welcome to Skay Shopkeeper Panel</p>
+            </div>
+
+            <!-- Products -->
+            <div id="products" class="section">
+                <h1>📦 Manage My Products</h1>
+                <form onsubmit="addProduct(event)" style="background: white; padding: 2rem; border-radius: 5px; margin-bottom: 2rem;">
+                    <div class="form-group"><label>Name</label><input type="text" id="prodName" required></div>
+                    <div class="form-group"><label>Price</label><input type="number" id="prodPrice" required></div>
+                    <div class="form-group"><label>Category</label><input type="text" id="prodCategory" required></div>
+                    <div class="form-group"><label>Icon</label><input type="text" id="prodIcon" placeholder="e.g., fa-carrot" required></div>
+                    <button type="submit" class="btn btn-primary">Add Product</button>
+                </form>
+                <table>
+                    <thead>
+                        <tr><th>Name</th><th>Price</th><th>Category</th><th>Action</th></tr>
+                    </thead>
+                    <tbody id="productsList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        const token = localStorage.getItem('authToken');
+
+        if (!token) window.location.href = '/';
+
+        function showSection(name) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.sidebar li').forEach(l => l.classList.remove('active'));
+            document.getElementById(name).classList.add('active');
+            event.target.closest('li').classList.add('active');
+            
+            if (name === 'products') loadProducts();
+        }
+
+        async function loadProducts() {
+            const res = await fetch(`${API_BASE}/api/products`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await res.json();
+            document.getElementById('productsList').innerHTML = data.products.map(p => `
+                <tr>
+                    <td>${p.name}</td>
+                    <td>₹${p.price}</td>
+                    <td>${p.category}</td>
+                    <td><button class="btn btn-sm btn-danger" onclick="deleteProduct('${p._id}')">Delete</button></td>
+                </tr>
+            `).join('');
+        }
+
+        async function addProduct(e) {
+            e.preventDefault();
+            const product = {
+                name: document.getElementById('prodName').value,
+                price: parseInt(document.getElementById('prodPrice').value),
+                category: document.getElementById('prodCategory').value,
+                icon: document.getElementById('prodIcon').value
+            };
+            await fetch(`${API_BASE}/api/products`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(product)
+            });
+            e.target.reset();
+            loadProducts();
+        }
+
+        async function deleteProduct(id) {
+            if (confirm('Delete this product?')) {
+                await fetch(`${API_BASE}/api/products/${id}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                loadProducts();
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
